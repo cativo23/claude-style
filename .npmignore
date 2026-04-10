@@ -1,0 +1,14 @@
+# Test artifacts
+user_database.py
+
+# Dev files
+.git/
+.github/
+.qwen/
+
+# Local config
+.env
+*.local
+
+# Benchmark outputs
+/tmp/
