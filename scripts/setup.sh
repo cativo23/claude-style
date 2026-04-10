@@ -7,8 +7,9 @@
 # This script:
 # 1. Verifies prerequisites (Qwen Code, jq)
 # 2. Installs the extension in ~/.qwen/extensions/
-# 3. Configures hooks in ~/.qwen/settings.json
-# 4. Verifies installation
+# 3. Copies hooks and prompts into extension directory
+# 4. Configures hooks in ~/.qwen/settings.json
+# 5. Verifies installation
 
 set -e
 
@@ -19,9 +20,14 @@ RED='\033[0;31m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# Detect project directory (works both locally and via npx)
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
 EXTENSION_NAME="claude-style"
 EXTENSION_DIR="$HOME/.qwen/extensions/$EXTENSION_NAME"
+SETTINGS_FILE="$HOME/.qwen/settings.json"
 
 echo -e "${BLUE}╔══════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║        Claude Style — Installer         ║${NC}"
@@ -30,7 +36,7 @@ echo -e "${BLUE}╚════════════════════�
 echo ""
 
 # Step 1: Verify prerequisites
-echo -e "${YELLOW}[1/4] Checking prerequisites...${NC}"
+echo -e "${YELLOW}[1/5] Checking prerequisites...${NC}"
 
 if ! command -v qwen &> /dev/null; then
     echo -e "${RED}✗ Qwen Code not found${NC}"
@@ -47,37 +53,47 @@ fi
 
 # Step 2: Install extension
 echo ""
-echo -e "${YELLOW}[2/4] Installing extension...${NC}"
+echo -e "${YELLOW}[2/5] Installing extension...${NC}"
 
 if [ -d "$EXTENSION_DIR" ]; then
     echo -e "${YELLOW}⚠ Extension already exists at $EXTENSION_DIR${NC}"
-    echo "  Updating from source..."
-    rm -rf "$EXTENSION_DIR"
+    echo "  Updating in place..."
+    # Remove old contents but keep the directory
+    find "$EXTENSION_DIR" -mindepth 1 -delete 2>/dev/null || true
+else
+    mkdir -p "$EXTENSION_DIR"
 fi
 
-mkdir -p "$(dirname "$EXTENSION_DIR")"
-cp -r "$PROJECT_DIR/extension" "$EXTENSION_DIR"
+# Copy extension files
+cp -r "$PROJECT_DIR/extension/"* "$EXTENSION_DIR/"
 
-# Copy prompts into extension for @ references
+# Copy hooks into extension directory (so hooks can resolve relative paths)
+mkdir -p "$EXTENSION_DIR/hooks"
+cp "$PROJECT_DIR/hooks/"* "$EXTENSION_DIR/hooks/"
+chmod +x "$EXTENSION_DIR/hooks/"*.sh
+
+# Copy prompts into extension directory
 mkdir -p "$EXTENSION_DIR/prompts"
-cp -r "$PROJECT_DIR/prompts" "$EXTENSION_DIR/"
+cp -r "$PROJECT_DIR/prompts/"* "$EXTENSION_DIR/prompts/"
 
 echo -e "${GREEN}✓ Extension installed at $EXTENSION_DIR${NC}"
 
 # Step 3: Configure hooks
 echo ""
-echo -e "${YELLOW}[3/4] Configuring hooks...${NC}"
+echo -e "${YELLOW}[3/5] Configuring hooks...${NC}"
 
-SETTINGS_FILE="$HOME/.qwen/settings.json"
-HOOKS_DIR="$PROJECT_DIR/hooks"
+# Ensure ~/.qwen/ directory exists
+mkdir -p "$(dirname "$SETTINGS_FILE")"
 
 # Create settings.json if it doesn't exist
 if [ ! -f "$SETTINGS_FILE" ]; then
     echo '{}' > "$SETTINGS_FILE"
 fi
 
-# Add hooks configuration
-HOOKS_CONFIG=$(cat << 'EOF'
+# Build hooks config using extension-local paths
+HOOKS_DIR="$EXTENSION_DIR/hooks"
+
+HOOKS_CONFIG=$(cat << EOF
 {
   "SessionStart": [
     {
@@ -85,7 +101,7 @@ HOOKS_CONFIG=$(cat << 'EOF'
       "hooks": [
         {
           "type": "command",
-          "command": "HOOKS_PATH/session-start.sh",
+          "command": "${HOOKS_DIR}/session-start.sh",
           "name": "claude-style-session",
           "timeout": 5000
         }
@@ -98,7 +114,7 @@ HOOKS_CONFIG=$(cat << 'EOF'
       "hooks": [
         {
           "type": "command",
-          "command": "HOOKS_PATH/tool-guard.sh",
+          "command": "${HOOKS_DIR}/tool-guard.sh",
           "name": "claude-style-tools",
           "timeout": 5000
         }
@@ -111,7 +127,7 @@ HOOKS_CONFIG=$(cat << 'EOF'
       "hooks": [
         {
           "type": "command",
-          "command": "HOOKS_PATH/agent-context.sh",
+          "command": "${HOOKS_DIR}/agent-context.sh",
           "name": "claude-style-agents",
           "timeout": 5000
         }
@@ -122,27 +138,47 @@ HOOKS_CONFIG=$(cat << 'EOF'
 EOF
 )
 
-HOOKS_CONFIG="${HOOKS_CONFIG//HOOKS_PATH/$HOOKS_DIR}"
-
-# Merge hooks into existing settings (using jq if available, or simple merge)
+# Merge hooks into existing settings
 if command -v jq &> /dev/null; then
+    # Backup existing settings
+    if [ -f "$SETTINGS_FILE" ]; then
+        cp "$SETTINGS_FILE" "${SETTINGS_FILE}.claude-style.bak"
+    fi
+
+    JQ_ERROR=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>&1 >/dev/null) || JQ_ERROR="${JQ_ERROR:-unknown error}"
     MERGED=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>/dev/null) || MERGED=""
+
     if [ -n "$MERGED" ]; then
         echo "$MERGED" > "$SETTINGS_FILE"
         echo -e "${GREEN}✓ Hooks configured in $SETTINGS_FILE${NC}"
+        if [ -f "${SETTINGS_FILE}.claude-style.bak" ]; then
+            echo -e "${YELLOW}  Backup saved at ${SETTINGS_FILE}.claude-style.bak${NC}"
+        fi
     else
-        echo -e "${YELLOW}⚠ Could not merge settings — manual configuration needed${NC}"
-        echo "  Add this to your $SETTINGS_FILE:"
-        echo "  $HOOKS_CONFIG"
+        echo -e "${RED}✗ Failed to merge hooks: $JQ_ERROR${NC}"
+        echo "  Your settings may have been restored from backup."
+        if [ -f "${SETTINGS_FILE}.claude-style.bak" ]; then
+            cp "${SETTINGS_FILE}.claude-style.bak" "$SETTINGS_FILE"
+        fi
     fi
 else
-    echo -e "${YELLOW}⚠ jq not available — manual hook configuration needed${NC}"
-    echo "  Add hooks to your $SETTINGS_FILE"
+    echo -e "${RED}✗ jq not available — hooks not configured${NC}"
+    echo "  Please install jq and re-run: npm install -g jq"
 fi
 
-# Step 4: Verify
+# Step 4: Sync extension version with package.json
 echo ""
-echo -e "${YELLOW}[4/4] Verifying installation...${NC}"
+echo -e "${YELLOW}[4/5] Syncing versions...${NC}"
+if [ -f "$EXTENSION_DIR/qwen-extension.json" ] && command -v jq &> /dev/null; then
+    PKG_VERSION=$(jq -r '.version' "$PROJECT_DIR/package.json")
+    jq --arg v "$PKG_VERSION" '.version = $v' "$EXTENSION_DIR/qwen-extension.json" > "${EXTENSION_DIR}/qwen-extension.json.tmp" && \
+        mv "${EXTENSION_DIR}/qwen-extension.json.tmp" "$EXTENSION_DIR/qwen-extension.json"
+    echo -e "${GREEN}✓ Extension version synced to $PKG_VERSION${NC}"
+fi
+
+# Step 5: Verify
+echo ""
+echo -e "${YELLOW}[5/5] Verifying installation...${NC}"
 
 if [ -d "$EXTENSION_DIR" ] && [ -f "$EXTENSION_DIR/qwen-extension.json" ]; then
     echo -e "${GREEN}✓ Extension files found${NC}"
@@ -154,6 +190,11 @@ fi
 if [ -d "$EXTENSION_DIR/prompts" ]; then
     PROMPT_COUNT=$(find "$EXTENSION_DIR/prompts" -name "*.md" | wc -l)
     echo -e "${GREEN}✓ $PROMPT_COUNT prompt files installed${NC}"
+fi
+
+if [ -d "$EXTENSION_DIR/hooks" ]; then
+    HOOK_COUNT=$(find "$EXTENSION_DIR/hooks" -name "*.sh" | wc -l)
+    echo -e "${GREEN}✓ $HOOK_COUNT hooks installed${NC}"
 fi
 
 # Summary

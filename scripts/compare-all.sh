@@ -1,5 +1,5 @@
 #!/bin/bash
-# compare-all.sh — A/B/C test: Vanilla Qwen vs Claude Style vs Claude Code
+# compare-all.sh — A/B/C test: Qwen vanilla vs Qwen with Claude Style vs Claude Code
 #
 # 1. Qwen vanilla
 # 2. Qwen + Claude Style
@@ -18,8 +18,19 @@ NC='\033[0m'
 
 PROMPT="Create a Python file 'user_database.py' with a class that manages a user database. Support adding users, finding by email, updating fields, and deleting users. Store in a dict."
 OUTPUT_DIR="/tmp/claude-style-compare"
-PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+WORK_DIR=""
 mkdir -p "$OUTPUT_DIR"
+
+cleanup_work_dir() {
+    if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
+        rm -rf "$WORK_DIR"
+        WORK_DIR=""
+    fi
+}
+trap cleanup_work_dir EXIT
 
 echo -e "${BLUE}╔══════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║   A/B/C Comparison: Qwen vs Style vs Claude  ║${NC}"
@@ -29,19 +40,26 @@ echo -e "${YELLOW}Prompt:${NC}"
 echo "  $PROMPT"
 echo ""
 
+# Prerequisite: check for Claude Code
+if ! command -v claude &> /dev/null; then
+    echo -e "${RED}✗ Claude Code not found — native comparison will fail${NC}"
+    echo "  Install: npm install -g @anthropic-ai/claude-code"
+    echo "  Auth: claude login"
+    echo ""
+fi
+
 # ============================================================
 # 1. Vanilla Qwen
 # ============================================================
 echo -e "${YELLOW}[1/3] Qwen WITHOUT Claude Style...${NC}"
 "$PROJECT_DIR/scripts/uninstall.sh" 2>&1 | grep -E "^(✓|✗|⚠)" || true
 WORK_DIR=$(mktemp -d)
-cd "$WORK_DIR"
+pushd "$WORK_DIR" > /dev/null
 qwen --prompt "$PROMPT" --output-format text -y 2>&1 | tee "$OUTPUT_DIR/vanilla.txt" > /dev/null 2>&1
 if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/vanilla_code.py"
 fi
-cd - > /dev/null
-rm -rf "$WORK_DIR"
+popd > /dev/null
 echo -e "${GREEN}✓ Done${NC}"
 echo ""
 
@@ -49,31 +67,34 @@ echo ""
 # 2. Qwen + Claude Style
 # ============================================================
 echo -e "${YELLOW}[2/3] Qwen WITH Claude Style...${NC}"
-"$PROJECT_DIR/scripts/install.sh" 2>&1 | grep -E "^(✓|✗|⚠)" || true
+"$PROJECT_DIR/scripts/setup.sh" 2>&1 | grep -E "^(✓|✗|⚠)" || true
 WORK_DIR=$(mktemp -d)
-cd "$WORK_DIR"
+pushd "$WORK_DIR" > /dev/null
 qwen --prompt "$PROMPT" --output-format text -y 2>&1 | tee "$OUTPUT_DIR/claude-style.txt" > /dev/null 2>&1
 if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-style_code.py"
 fi
-cd - > /dev/null
-rm -rf "$WORK_DIR"
+popd > /dev/null
 echo -e "${GREEN}✓ Done${NC}"
 echo ""
 
 # ============================================================
-# 3. Claude Code (native)
+# 3. Claude Code Native
 # ============================================================
 echo -e "${YELLOW}[3/3] Claude Code (native)...${NC}"
-WORK_DIR=$(mktemp -d)
-cd "$WORK_DIR"
-claude -p "$PROMPT" --dangerously-skip-permissions 2>&1 | tee "$OUTPUT_DIR/claude-native.txt" > /dev/null 2>&1
-if [ -f "$WORK_DIR/user_database.py" ]; then
-    cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-native_code.py"
+if command -v claude &> /dev/null; then
+    WORK_DIR=$(mktemp -d)
+    pushd "$WORK_DIR" > /dev/null
+    claude -p "$PROMPT" --dangerously-skip-permissions 2>&1 | tee "$OUTPUT_DIR/claude-native.txt" > /dev/null 2>&1
+    if [ -f "$WORK_DIR/user_database.py" ]; then
+        cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-native_code.py"
+    fi
+    popd > /dev/null
+    echo -e "${GREEN}✓ Done${NC}"
+else
+    echo -e "${RED}✗ Skipped — Claude Code not installed${NC}"
+    echo '{"error": "Claude Code not installed"}' > "$OUTPUT_DIR/claude-native.txt"
 fi
-cd - > /dev/null
-rm -rf "$WORK_DIR"
-echo -e "${GREEN}✓ Done${NC}"
 echo ""
 
 # ============================================================
@@ -83,7 +104,7 @@ echo -e "${BLUE}─────────────────────�
 
 for name in vanilla "claude-style" claude-native; do
     echo -e "${YELLOW}─── $name ───${NC}"
-    cat "$OUTPUT_DIR/${name}.txt"
+    cat "$OUTPUT_DIR/${name}.txt" 2>/dev/null || echo "(no output)"
     echo ""
 done
 
@@ -107,29 +128,35 @@ echo ""
 
 # Code diff between all three
 echo -e "${BLUE}─── Code Comparison ───${NC}"
-if [ -f "$OUTPUT_DIR/vanilla_code.py" ] && [ -f "$OUTPUT_DIR/claude-style_code.py" ] && [ -f "$OUTPUT_DIR/claude-native_code.py" ]; then
+if [ -f "$OUTPUT_DIR/vanilla_code.py" ] && [ -f "$OUTPUT_DIR/claude-style_code.py" ]; then
     echo ""
     echo "  Vanilla Qwen:      $(wc -l < "$OUTPUT_DIR/vanilla_code.py") lines"
     echo "  Qwen + Claude Style: $(wc -l < "$OUTPUT_DIR/claude-style_code.py") lines"
-    echo "  Claude Code native: $(wc -l < "$OUTPUT_DIR/claude-native_code.py") lines"
+    if [ -f "$OUTPUT_DIR/claude-native_code.py" ]; then
+        echo "  Claude Code native: $(wc -l < "$OUTPUT_DIR/claude-native_code.py") lines"
+    fi
     echo ""
     
-    VANILLA_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/vanilla_code.py" || true)
-    STYLE_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/claude-style_code.py" || true)
-    NATIVE_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/claude-native_code.py" || true)
+    VANILLA_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/vanilla_code.py" || echo "0")
+    STYLE_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/claude-style_code.py" || echo "0")
     
     echo "  Docstrings (triple quotes):"
     echo "  Vanilla Qwen:      $VANILLA_COMMENTS"
     echo "  Qwen + Claude Style: $STYLE_COMMENTS"
-    echo "  Claude Code native: $NATIVE_COMMENTS"
+    if [ -f "$OUTPUT_DIR/claude-native_code.py" ]; then
+        NATIVE_COMMENTS=$(grep -c '"""' "$OUTPUT_DIR/claude-native_code.py" || echo "0")
+        echo "  Claude Code native: $NATIVE_COMMENTS"
+    fi
     echo ""
     
     echo -e "${BLUE}─── Diff: Vanilla vs Claude Style ───${NC}"
     diff "$OUTPUT_DIR/vanilla_code.py" "$OUTPUT_DIR/claude-style_code.py" 2>/dev/null | head -20 || true
     echo ""
     
-    echo -e "${BLUE}─── Diff: Claude Style vs Claude Native ───${NC}"
-    diff "$OUTPUT_DIR/claude-style_code.py" "$OUTPUT_DIR/claude-native_code.py" 2>/dev/null | head -20 || true
+    if [ -f "$OUTPUT_DIR/claude-native_code.py" ]; then
+        echo -e "${BLUE}─── Diff: Claude Style vs Claude Native ───${NC}"
+        diff "$OUTPUT_DIR/claude-style_code.py" "$OUTPUT_DIR/claude-native_code.py" 2>/dev/null | head -20 || true
+    fi
 fi
 
 echo ""

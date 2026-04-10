@@ -1,13 +1,19 @@
 {
   "name": "claude-style",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Make Qwen Code behave more like Claude Code — a style pack, not a clone",
-  "main": "scripts/install.sh",
+  "main": "scripts/setup.sh",
   "bin": {
-    "claude-style": "./scripts/install.sh"
+    "claude-style": "scripts/setup.sh"
   },
+  "files": [
+    "scripts/",
+    "extension/",
+    "prompts/",
+    "hooks/"
+  ],
   "scripts": {
-    "install": "./scripts/install.sh",
+    "setup": "./scripts/setup.sh",
     "test": "./scripts/test.sh",
     "sync": "./scripts/sync-prompts.sh",
     "uninstall": "./scripts/uninstall.sh"

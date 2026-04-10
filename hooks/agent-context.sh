@@ -4,11 +4,22 @@
 #
 # Ensures sub-agents follow the same Claude-style rules.
 
-PROMPTS_DIR="$(cd "$(dirname "$0")/../../prompts/core" && pwd)"
+set -e
 
-# Read agent name from stdin (hook context JSON)
-INPUT=$(cat)
-AGENT_NAME=$(echo "$INPUT" | jq -r '.agentName // ""' 2>/dev/null)
+# Resolve prompts dir relative to this hook's location
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROMPTS_DIR="$HOOK_DIR/prompts/core"
+
+# If not found next to hook, check extension directory
+if [ ! -d "$PROMPTS_DIR" ]; then
+    EXTENSION_DIR="$(cd "$HOOK_DIR/.." && pwd)"
+    PROMPTS_DIR="$EXTENSION_DIR/prompts/core"
+fi
+
+if [ ! -d "$PROMPTS_DIR" ]; then
+    echo '{"type": "no-op"}'
+    exit 0
+fi
 
 # Always inject core communication rules for sub-agents
 CONTEXT=""
@@ -28,4 +39,4 @@ if [ -z "$CONTEXT" ]; then
     exit 0
 fi
 
-printf '{"type": "additionalContext", "context": %s}\n' "$(echo "$CONTEXT" | jq -Rs .)"
+printf '{"type": "additionalContext", "context": %s}\n' "$(printf '%s' "$CONTEXT" | jq -Rs .)"

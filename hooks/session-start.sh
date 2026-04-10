@@ -3,8 +3,24 @@
 # Triggered when a new session starts
 #
 # Reads core prompt files and injects them as additionalContext.
+# Uses the extension directory to resolve prompt paths reliably.
 
-PROMPTS_DIR="$(cd "$(dirname "$0")/../../prompts/core" && pwd)"
+set -e
+
+# Resolve prompts dir relative to this hook's location
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROMPTS_DIR="$HOOK_DIR/prompts/core"
+
+# If not found next to hook, check extension directory
+if [ ! -d "$PROMPTS_DIR" ]; then
+    EXTENSION_DIR="$(cd "$HOOK_DIR/.." && pwd)"
+    PROMPTS_DIR="$EXTENSION_DIR/prompts/core"
+fi
+
+if [ ! -d "$PROMPTS_DIR" ]; then
+    echo '{"type": "no-op"}'
+    exit 0
+fi
 
 # Read all core prompts into a single context
 CONTEXT=""
@@ -22,11 +38,11 @@ if [ -z "$CONTEXT" ]; then
     exit 0
 fi
 
-# Truncate if too large (context limits)
+# Truncate if too large (context limits) — stay under safe byte boundary
 MAX_LENGTH=8000
 if [ ${#CONTEXT} -gt $MAX_LENGTH ]; then
-    CONTEXT="${CONTEXT:0:$MAX_LENGTH}... (truncated)"
+    CONTEXT="${CONTEXT:0:$MAX_LENGTH}"
 fi
 
-# Output as additionalContext
-printf '{"type": "additionalContext", "context": %s}\n' "$(echo "$CONTEXT" | jq -Rs .)"
+# Output as additionalContext (use jq to properly escape JSON)
+printf '{"type": "additionalContext", "context": %s}\n' "$(printf '%s' "$CONTEXT" | jq -Rs .)"

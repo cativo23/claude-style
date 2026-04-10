@@ -4,7 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.3] — 2026-04-10
+
+### Fixed
+- Hook paths now resolve relative to extension directory, not source repo
+- Hooks copied into extension directory during install for reliable path resolution
+- Renamed npm script `install` → `setup` to avoid npm lifecycle conflict
+- Added `"files"` field to package.json to control published contents
+- Replaced `cd -` with `pushd`/`popd` to prevent OLDPWD failures
+- Added prerequisite check for Claude Code in compare-all.sh and compare-3x.sh
+- Added arithmetic safety (`${var:-0}`) in compare-3x.sh averages
+- Added settings backup before hook overwrite in install.sh
+- Captured jq stderr instead of suppressing silently
+- Ensured `~/.qwen/` directory exists before writing settings.json
+- Removed `eval` from test.sh in favor of direct bash tests
+- Synced extension manifest version with package.json
+- Added .npmignore to control published package contents
+
+## [1.0.0] — 2025-04-09
 
 ### Added
 - Initial release
@@ -14,7 +31,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 3 sub-agents (reviewer, planner, verifier)
 - Auto-injection hooks (SessionStart, PreToolUse, SubagentStart)
 - npm package for one-line install (`npx claude-style`)
-- Qwen extension for direct install
+- Benchmark suite with 3-run A/B/C comparison
+- `scripts/compare-3x.sh` — statistical validation script
+- `scripts/compare-all.sh` — full A/B/C single run
+- `docs/benchmark-results.md` — detailed benchmark results
+- `docs/running-benchmarks.md` — how to run comparisons
+- `scripts/README.md` — comparison scripts documentation
 
 ### Known Limitations
 - ~60% behavioral similarity to Claude Code (see README)
@@ -25,13 +47,3 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Acknowledgments
 - [Piebald-AI](https://github.com/Piebald-AI/claude-code-system-prompts) — Claude Code system prompts extraction (MIT License)
 - [Qwen Code](https://github.com/QwenLM/qwen-code) — Extension system and hooks
-
-## [1.0.0] — 2025-04-09
-
-### Added
-- Benchmark suite with 3-run A/B/C comparison
-- `scripts/compare-3x.sh` — statistical validation script
-- `scripts/compare-all.sh` — full A/B/C single run
-- `docs/benchmark-results.md` — detailed benchmark results
-- `docs/running-benchmarks.md` — how to run comparisons
-- `scripts/README.md` — comparison scripts documentation
