@@ -1,0 +1,13 @@
+{
+  "name": "claude-style",
+  "version": "1.0.0",
+  "description": "Make Qwen Code behave more like Claude Code — a style pack, not a clone",
+  "contextFileName": "QWEN.md",
+  "commands": "commands",
+  "skills": "skills",
+  "agents": "agents",
+  "settings": [],
+  "author": "cativo23",
+  "license": "MIT",
+  "repository": "https://github.com/cativo23/claude-style"
+}

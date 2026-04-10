@@ -1,0 +1,44 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/cativo23/projects/personal/claude-style/hooks/session-start.sh",
+            "name": "claude-style-session",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/cativo23/projects/personal/claude-style/hooks/tool-guard.sh",
+            "name": "claude-style-tools",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/cativo23/projects/personal/claude-style/hooks/agent-context.sh",
+            "name": "claude-style-agents",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  },
+  "$version": 3
+}
