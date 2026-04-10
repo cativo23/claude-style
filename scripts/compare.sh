@@ -21,9 +21,19 @@ NC='\033[0m'
 
 PROMPT="Create a Python file 'user_database.py' with a class that manages a user database. Support adding users, finding by email, updating fields, and deleting users. Store in a dict."
 OUTPUT_DIR="/tmp/claude-style-compare"
-PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-WORK_DIR=$(mktemp -d)
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+WORK_DIR=""
 mkdir -p "$OUTPUT_DIR"
+
+cleanup_work_dir() {
+    if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
+        rm -rf "$WORK_DIR"
+        WORK_DIR=""
+    fi
+}
+trap cleanup_work_dir EXIT
 
 echo -e "${BLUE}╔══════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║    Claude Style — A/B Comparison         ║${NC}"
@@ -44,9 +54,9 @@ echo ""
 # Step 2: Vanilla Qwen
 # ============================================================
 echo -e "${YELLOW}[2/4] Running Qwen WITHOUT Claude Style...${NC}"
-cd "$WORK_DIR"
+WORK_DIR=$(mktemp -d)
+pushd "$WORK_DIR" > /dev/null
 qwen --prompt "$PROMPT" --output-format text -y 2>&1 | tee "$OUTPUT_DIR/vanilla.txt" > /dev/null 2>&1
-# Save the generated code
 if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/vanilla_code.py"
     VANILLA_CODE_LINES=$(wc -l < "$OUTPUT_DIR/vanilla_code.py")
@@ -54,26 +64,25 @@ if [ -f "$WORK_DIR/user_database.py" ]; then
 else
     echo -e "${YELLOW}⚠ No file generated${NC}"
 fi
+popd > /dev/null
 echo -e "${GREEN}✓ Vanilla output saved${NC}"
-cd - > /dev/null
 echo ""
 
 # ============================================================
 # Step 3: Clean up + Reinstall
 # ============================================================
 echo -e "${YELLOW}[3/4] Cleaning up + reinstalling Claude Style...${NC}"
-rm -rf "$WORK_DIR"
-WORK_DIR=$(mktemp -d)
-"$PROJECT_DIR/scripts/install.sh" 2>&1 | grep -E "^(✓|✗|⚠|Installing|Extension|Configuring)" || true
+WORK_DIR=""
+"$PROJECT_DIR/scripts/setup.sh" 2>&1 | grep -E "^(✓|✗|⚠|Installing|Extension|Configuring)" || true
 echo ""
 
 # ============================================================
 # Step 4: Qwen with Claude Style
 # ============================================================
 echo -e "${YELLOW}[4/4] Running Qwen WITH Claude Style...${NC}"
-cd "$WORK_DIR"
+WORK_DIR=$(mktemp -d)
+pushd "$WORK_DIR" > /dev/null
 qwen --prompt "$PROMPT" --output-format text -y 2>&1 | tee "$OUTPUT_DIR/claude-style.txt" > /dev/null 2>&1
-# Save the generated code
 if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-style_code.py"
     STYLE_CODE_LINES=$(wc -l < "$OUTPUT_DIR/claude-style_code.py")
@@ -81,8 +90,8 @@ if [ -f "$WORK_DIR/user_database.py" ]; then
 else
     echo -e "${YELLOW}⚠ No file generated${NC}"
 fi
+popd > /dev/null
 echo -e "${GREEN}✓ Claude Style output saved${NC}"
-cd - > /dev/null
 echo ""
 
 # ============================================================
@@ -108,34 +117,21 @@ echo "  Vanilla:       $VANILLA_LINES lines, $VANILLA_WORDS words"
 echo "  Claude Style:  $STYLE_LINES lines, $STYLE_WORDS words"
 echo ""
 
-# Code comparison
-if [ -f "$OUTPUT_DIR/vanilla_code.py" ] && [ -f "$OUTPUT_DIR/claude-style_code.py" ]; then
-    VANILLA_CODE_LINES=$(wc -l < "$OUTPUT_DIR/vanilla_code.py")
-    STYLE_CODE_LINES=$(wc -l < "$OUTPUT_DIR/claude-style_code.py")
-    
-    echo -e "${BLUE}─── Generated Code ───${NC}"
-    echo "  Vanilla:       $VANILLA_CODE_LINES lines"
-    echo "  Claude Style:  $STYLE_CODE_LINES lines"
-    echo ""
-    
-    # Comments comparison
-    VANILLA_COMMENTS=$(grep -c '#' "$OUTPUT_DIR/vanilla_code.py" || true)
-    STYLE_COMMENTS=$(grep -c '#' "$OUTPUT_DIR/claude-style_code.py" || true)
-    
-    echo -e "${BLUE}─── Code Comments ───${NC}"
-    echo "  Vanilla:       $VANILLA_COMMENTS comment lines"
-    echo "  Claude Style:  $STYLE_COMMENTS comment lines"
-    echo ""
-    
-    # Show diff
-    echo -e "${BLUE}─── Code Diff ───${NC}"
-    diff "$OUTPUT_DIR/vanilla_code.py" "$OUTPUT_DIR/claude-style_code.py" 2>/dev/null | head -30 || true
-    echo ""
-fi
+# Code-only comparison (extract just the code blocks)
+VANILLA_CODE=$(sed -n '/```/,/```/p' "$OUTPUT_DIR/vanilla.txt" | grep -v '```' || true)
+STYLE_CODE=$(sed -n '/```/,/```/p' "$OUTPUT_DIR/claude-style.txt" | grep -v '```' || true)
 
-# Explanatory text
-VANILLA_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/vanilla.txt" | grep -c . || true)
-STYLE_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/claude-style.txt" | grep -c . || true)
+VANILLA_CODE_LINES=$(echo "$VANILLA_CODE" | grep -c . || echo "0")
+STYLE_CODE_LINES=$(echo "$STYLE_CODE" | grep -c . || echo "0")
+
+echo -e "${BLUE}─── Code Only ───${NC}"
+echo "  Vanilla:       $VANILLA_CODE_LINES lines of code"
+echo "  Claude Style:  $STYLE_CODE_LINES lines of code"
+echo ""
+
+# Text comparison (excluding code)
+VANILLA_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/vanilla.txt" | grep -c . || echo "0")
+STYLE_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/claude-style.txt" | grep -c . || echo "0")
 
 echo -e "${BLUE}─── Explanatory Text ───${NC}"
 echo "  Vanilla:       $VANILLA_TEXT_LINES lines"
@@ -143,12 +139,15 @@ echo "  Claude Style:  $STYLE_TEXT_LINES lines"
 echo ""
 
 if [ "$STYLE_TEXT_LINES" -lt "$VANILLA_TEXT_LINES" ]; then
-    echo -e "${GREEN}✓ Claude Style is $(( VANILLA_TEXT_LINES - STYLE_TEXT_LINES )) lines more concise in explanation${NC}"
+    echo -e "${GREEN}✓ Claude Style is $(( VANILLA_TEXT_LINES - STYLE_TEXT_LINES )) fewer lines of explanation${NC}"
 elif [ "$STYLE_TEXT_LINES" -eq "$VANILLA_TEXT_LINES" ]; then
     echo -e "${YELLOW}⚠ Similar explanation length${NC}"
 else
-    echo -e "${YELLOW}⚠ Claude Style used $(( STYLE_TEXT_LINES - VANILLA_TEXT_LINES )) more lines of explanation${NC}"
+    echo -e "${YELLOW}⚠ Claude Style used more explanation (first run may include /load-core-prompts response)${NC}"
 fi
 
+echo ""
+echo -e "${YELLOW}Full outputs:${NC}"
+echo "  diff $OUTPUT_DIR/vanilla.txt $OUTPUT_DIR/claude-style.txt"
 echo ""
 echo -e "${BLUE}────────────────────────────────────────────${NC}"

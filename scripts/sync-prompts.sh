@@ -15,7 +15,9 @@ RED='\033[0;31m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CLAUDE_PROMPTS_DIR="$HOME/.qwen/claude-prompts/system-prompts"
 
 echo -e "${BLUE}╔══════════════════════════════════════════╗${NC}"
@@ -34,8 +36,9 @@ if [ ! -d "$CLAUDE_PROMPTS_DIR" ]; then
     }
 else
     echo -e "${YELLOW}Updating Claude prompts repo...${NC}"
-    cd "$HOME/.qwen/claude-prompts" && git pull 2>/dev/null || echo -e "${YELLOW}⚠ Could not pull (check git)${NC}"
-    cd "$PROJECT_DIR"
+    pushd "$HOME/.qwen/claude-prompts" > /dev/null
+    git pull 2>/dev/null || echo -e "${YELLOW}⚠ Could not pull (check git)${NC}"
+    popd > /dev/null
 fi
 
 # Compare and report
