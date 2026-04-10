@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.3] — 2026-04-10
 
 ### Fixed
 - Hook paths now resolve relative to extension directory, not source repo
@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Ensured `~/.qwen/` directory exists before writing settings.json
 - Removed `eval` from test.sh in favor of direct bash tests
 - Synced extension manifest version with package.json
+- Added .npmignore to control published package contents
 
 ## [1.0.0] — 2025-04-09
 
