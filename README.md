@@ -179,7 +179,7 @@ qwen extensions install https://github.com/cativo23/claude-style
 ```bash
 git clone https://github.com/cativo23/claude-style
 cd claude-style
-./scripts/install.sh
+./scripts/setup.sh
 ```
 
 ---

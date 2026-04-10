@@ -1,8 +1,8 @@
 #!/bin/bash
-# install.sh — One-line install of Claude Style
+# setup.sh — One-line install of Claude Style
 #
 # Usage: npx claude-style
-#    or: ./scripts/install.sh
+#    or: ./scripts/setup.sh
 #
 # This script:
 # 1. Verifies prerequisites (Qwen Code, jq)
@@ -58,23 +58,43 @@ echo -e "${YELLOW}[2/5] Installing extension...${NC}"
 if [ -d "$EXTENSION_DIR" ]; then
     echo -e "${YELLOW}⚠ Extension already exists at $EXTENSION_DIR${NC}"
     echo "  Updating in place..."
-    # Remove old contents but keep the directory
-    find "$EXTENSION_DIR" -mindepth 1 -delete 2>/dev/null || true
+    # Validate path before deletion (prevent symlink attacks)
+    case "$EXTENSION_DIR" in
+        "$HOME/.qwen/extensions/"*)
+            ;;
+        *)
+            echo -e "${RED}✗ Invalid extension path: $EXTENSION_DIR${NC}"
+            exit 1
+            ;;
+    esac
+    # Use -P to not follow symlinks, delete contents only
+    find -P "$EXTENSION_DIR" -mindepth 1 -delete 2>/dev/null || true
 else
     mkdir -p "$EXTENSION_DIR"
 fi
 
-# Copy extension files
-cp -r "$PROJECT_DIR/extension/"* "$EXTENSION_DIR/"
+# Copy extension files (with nullglob to handle empty dirs safely)
+shopt -s nullglob
+ext_files=("$PROJECT_DIR/extension/"*)
+if [ ${#ext_files[@]} -gt 0 ]; then
+    cp -r "${ext_files[@]}" "$EXTENSION_DIR/"
+fi
 
-# Copy hooks into extension directory (so hooks can resolve relative paths)
+# Copy hooks into extension directory
 mkdir -p "$EXTENSION_DIR/hooks"
-cp "$PROJECT_DIR/hooks/"* "$EXTENSION_DIR/hooks/"
-chmod +x "$EXTENSION_DIR/hooks/"*.sh
+hook_files=("$PROJECT_DIR/hooks/"*)
+if [ ${#hook_files[@]} -gt 0 ]; then
+    cp "${hook_files[@]}" "$EXTENSION_DIR/hooks/"
+    chmod +x "$EXTENSION_DIR/hooks/"*.sh 2>/dev/null || true
+fi
 
 # Copy prompts into extension directory
 mkdir -p "$EXTENSION_DIR/prompts"
-cp -r "$PROJECT_DIR/prompts/"* "$EXTENSION_DIR/prompts/"
+prompt_files=("$PROJECT_DIR/prompts/"*)
+if [ ${#prompt_files[@]} -gt 0 ]; then
+    cp -r "${prompt_files[@]}" "$EXTENSION_DIR/prompts/"
+fi
+shopt -u nullglob
 
 echo -e "${GREEN}✓ Extension installed at $EXTENSION_DIR${NC}"
 
@@ -90,18 +110,21 @@ if [ ! -f "$SETTINGS_FILE" ]; then
     echo '{}' > "$SETTINGS_FILE"
 fi
 
-# Build hooks config using extension-local paths
+# Build hooks config using jq (proper JSON escaping for paths)
 HOOKS_DIR="$EXTENSION_DIR/hooks"
 
-HOOKS_CONFIG=$(cat << EOF
-{
+HOOKS_CONFIG=$(jq -n \
+    --arg ss "$HOOKS_DIR/session-start.sh" \
+    --arg tg "$HOOKS_DIR/tool-guard.sh" \
+    --arg ac "$HOOKS_DIR/agent-context.sh" \
+    '{
   "SessionStart": [
     {
       "matcher": "*",
       "hooks": [
         {
           "type": "command",
-          "command": "${HOOKS_DIR}/session-start.sh",
+          "command": $ss,
           "name": "claude-style-session",
           "timeout": 5000
         }
@@ -114,7 +137,7 @@ HOOKS_CONFIG=$(cat << EOF
       "hooks": [
         {
           "type": "command",
-          "command": "${HOOKS_DIR}/tool-guard.sh",
+          "command": $tg,
           "name": "claude-style-tools",
           "timeout": 5000
         }
@@ -127,16 +150,14 @@ HOOKS_CONFIG=$(cat << EOF
       "hooks": [
         {
           "type": "command",
-          "command": "${HOOKS_DIR}/agent-context.sh",
+          "command": $ac,
           "name": "claude-style-agents",
           "timeout": 5000
         }
       ]
     }
   ]
-}
-EOF
-)
+}')
 
 # Merge hooks into existing settings
 if command -v jq &> /dev/null; then
@@ -145,8 +166,7 @@ if command -v jq &> /dev/null; then
         cp "$SETTINGS_FILE" "${SETTINGS_FILE}.claude-style.bak"
     fi
 
-    JQ_ERROR=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>&1 >/dev/null) || JQ_ERROR="${JQ_ERROR:-unknown error}"
-    MERGED=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>/dev/null) || MERGED=""
+    MERGED=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>&1) || MERGED=""
 
     if [ -n "$MERGED" ]; then
         echo "$MERGED" > "$SETTINGS_FILE"
@@ -155,10 +175,10 @@ if command -v jq &> /dev/null; then
             echo -e "${YELLOW}  Backup saved at ${SETTINGS_FILE}.claude-style.bak${NC}"
         fi
     else
-        echo -e "${RED}✗ Failed to merge hooks: $JQ_ERROR${NC}"
-        echo "  Your settings may have been restored from backup."
+        echo -e "${RED}✗ Failed to merge hooks — jq error${NC}"
         if [ -f "${SETTINGS_FILE}.claude-style.bak" ]; then
             cp "${SETTINGS_FILE}.claude-style.bak" "$SETTINGS_FILE"
+            echo -e "${YELLOW}  Settings restored from backup${NC}"
         fi
     fi
 else

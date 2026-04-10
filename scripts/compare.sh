@@ -30,7 +30,6 @@ mkdir -p "$OUTPUT_DIR"
 cleanup_work_dir() {
     if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
         rm -rf "$WORK_DIR"
-        WORK_DIR=""
     fi
 }
 trap cleanup_work_dir EXIT
@@ -65,6 +64,7 @@ else
     echo -e "${YELLOW}⚠ No file generated${NC}"
 fi
 popd > /dev/null
+WORK_DIR=""
 echo -e "${GREEN}✓ Vanilla output saved${NC}"
 echo ""
 
@@ -72,7 +72,6 @@ echo ""
 # Step 3: Clean up + Reinstall
 # ============================================================
 echo -e "${YELLOW}[3/4] Cleaning up + reinstalling Claude Style...${NC}"
-WORK_DIR=""
 "$PROJECT_DIR/scripts/setup.sh" 2>&1 | grep -E "^(✓|✗|⚠|Installing|Extension|Configuring)" || true
 echo ""
 
@@ -91,6 +90,7 @@ else
     echo -e "${YELLOW}⚠ No file generated${NC}"
 fi
 popd > /dev/null
+WORK_DIR=""
 echo -e "${GREEN}✓ Claude Style output saved${NC}"
 echo ""
 
@@ -117,19 +117,19 @@ echo "  Vanilla:       $VANILLA_LINES lines, $VANILLA_WORDS words"
 echo "  Claude Style:  $STYLE_LINES lines, $STYLE_WORDS words"
 echo ""
 
-# Code-only comparison (extract just the code blocks)
-VANILLA_CODE=$(sed -n '/```/,/```/p' "$OUTPUT_DIR/vanilla.txt" | grep -v '```' || true)
-STYLE_CODE=$(sed -n '/```/,/```/p' "$OUTPUT_DIR/claude-style.txt" | grep -v '```' || true)
+# Code extraction using awk (extracts ALL code blocks)
+VANILLA_CODE=$(awk '/^```/{p=!p; next} p{print}' "$OUTPUT_DIR/vanilla.txt" || true)
+STYLE_CODE=$(awk '/^```/{p=!p; next} p{print}' "$OUTPUT_DIR/claude-style.txt" || true)
 
-VANILLA_CODE_LINES=$(echo "$VANILLA_CODE" | grep -c . || echo "0")
-STYLE_CODE_LINES=$(echo "$STYLE_CODE" | grep -c . || echo "0")
+VANILLA_CODE_LINES=$(printf '%s\n' "$VANILLA_CODE" | grep -c . 2>/dev/null || echo "0")
+STYLE_CODE_LINES=$(printf '%s\n' "$STYLE_CODE" | grep -c . 2>/dev/null || echo "0")
 
 echo -e "${BLUE}─── Code Only ───${NC}"
 echo "  Vanilla:       $VANILLA_CODE_LINES lines of code"
 echo "  Claude Style:  $STYLE_CODE_LINES lines of code"
 echo ""
 
-# Text comparison (excluding code)
+# Text comparison (excluding code blocks)
 VANILLA_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/vanilla.txt" | grep -c . || echo "0")
 STYLE_TEXT_LINES=$(sed '/```/,/```/d' "$OUTPUT_DIR/claude-style.txt" | grep -c . || echo "0")
 
@@ -143,7 +143,7 @@ if [ "$STYLE_TEXT_LINES" -lt "$VANILLA_TEXT_LINES" ]; then
 elif [ "$STYLE_TEXT_LINES" -eq "$VANILLA_TEXT_LINES" ]; then
     echo -e "${YELLOW}⚠ Similar explanation length${NC}"
 else
-    echo -e "${YELLOW}⚠ Claude Style used more explanation (first run may include /load-core-prompts response)${NC}"
+    echo -e "${YELLOW}⚠ Claude Style used more explanation${NC}"
 fi
 
 echo ""

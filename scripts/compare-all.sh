@@ -27,7 +27,6 @@ mkdir -p "$OUTPUT_DIR"
 cleanup_work_dir() {
     if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
         rm -rf "$WORK_DIR"
-        WORK_DIR=""
     fi
 }
 trap cleanup_work_dir EXIT
@@ -42,7 +41,7 @@ echo ""
 
 # Prerequisite: check for Claude Code
 if ! command -v claude &> /dev/null; then
-    echo -e "${RED}✗ Claude Code not found — native comparison will fail${NC}"
+    echo -e "${RED}✗ Claude Code not found — native comparison will be skipped${NC}"
     echo "  Install: npm install -g @anthropic-ai/claude-code"
     echo "  Auth: claude login"
     echo ""
@@ -60,6 +59,7 @@ if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/vanilla_code.py"
 fi
 popd > /dev/null
+WORK_DIR=""
 echo -e "${GREEN}✓ Done${NC}"
 echo ""
 
@@ -75,6 +75,7 @@ if [ -f "$WORK_DIR/user_database.py" ]; then
     cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-style_code.py"
 fi
 popd > /dev/null
+WORK_DIR=""
 echo -e "${GREEN}✓ Done${NC}"
 echo ""
 
@@ -90,6 +91,7 @@ if command -v claude &> /dev/null; then
         cp "$WORK_DIR/user_database.py" "$OUTPUT_DIR/claude-native_code.py"
     fi
     popd > /dev/null
+    WORK_DIR=""
     echo -e "${GREEN}✓ Done${NC}"
 else
     echo -e "${RED}✗ Skipped — Claude Code not installed${NC}"
