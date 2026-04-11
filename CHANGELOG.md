@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.12] — 2026-04-11
+
+### Fixed
+- Test split workflows (release.yml + npm-publish.yml via workflow_call) with clean merge
+
+## [1.0.11] — 2026-04-11
+
+### Fixed
+- Test split workflows (release.yml calls npm-publish.yml via workflow_call)
+
+## [1.0.10] — 2026-04-11
+
+### Changed
+- Split auto-release into release.yml + npm-publish.yml (reusable via workflow_call)
+
 ## [1.0.9] — 2026-04-11
 
 ### Fixed
