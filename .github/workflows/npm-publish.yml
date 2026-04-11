@@ -1,15 +1,8 @@
 name: npm publish
 
 on:
-  workflow_call:
-    inputs:
-      tag:
-        required: true
-        type: string
-
-permissions:
-  contents: read
-  id-token: write
+  release:
+    types: [published]
 
 jobs:
   publish:
@@ -22,14 +15,19 @@ jobs:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Verify version matches tag
+      - name: Verify version matches release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
-          if [ "$PKG_VERSION" != "${{ inputs.tag }}" ] && [ "$PKG_VERSION" != "${{ inputs.tag#v }}" ]; then
-            echo "Version mismatch: package.json=$PKG_VERSION tag=${{ inputs.tag }}"
+          TAG_VERSION="${TAG#v}"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "Version mismatch: package.json=$PKG_VERSION release=$TAG_VERSION"
             exit 1
           fi
           echo "✓ Version match: $PKG_VERSION"
 
       - name: Publish to npm
-        run: npm publish --provenance --access public
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,6 +1,6 @@
 {
   "name": "claude-style",
-  "version": "1.0.10",
+  "version": "1.0.9",
   "description": "Make Qwen Code behave more like Claude Code — a style pack, not a clone",
   "bin": {
     "claude-style": "scripts/setup.sh"
