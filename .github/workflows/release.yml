@@ -1,4 +1,4 @@
-name: Release
+name: Auto Release
 
 on:
   pull_request:
@@ -7,13 +7,14 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  create-release:
+  release:
     if: >-
       github.event.pull_request.merged == true &&
       startsWith(github.event.pull_request.head.ref, 'release/')
@@ -51,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view "$TAG" &>/dev/null; then
-            echo "::warning::Release $TAG already exists — skipping publish."
+            echo "::warning::Release $TAG already exists — skipping."
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -93,9 +94,40 @@ jobs:
             --target "$MERGE_SHA" \
             $PRERELEASE_FLAG
 
-  publish:
-    needs: create-release
-    if: needs.create-release.result == 'success'
-    uses: ./.github/workflows/npm-publish.yml
-    with:
-      tag: ${{ needs.create-release.outputs.tag }}
+  npm-publish:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Extract version from branch
+        id: version
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          RAW="${BRANCH#release/}"
+          if [[ "$RAW" != v* ]]; then
+            RAW="v${RAW}"
+          fi
+          echo "tag=$RAW" >> "$GITHUB_OUTPUT"
+          echo "number=${RAW#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify version matches package.json
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$PKG_VERSION" != "${{ steps.version.outputs.number }}" ]; then
+            echo "Version mismatch: package.json=$PKG_VERSION branch=${{ steps.version.outputs.number }}"
+            exit 1
+          fi
+          echo "✓ Version match: $PKG_VERSION"
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public
