@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.6] — 2026-04-11
+
+### Added
+- GitHub Actions CI (shell lint, JSON/YAML validation, file checks, npm pack)
+- GitHub Releases workflow (auto-release from tags, npm publish)
+- SECURITY.md — vulnerability reporting process
+- CODE_OF_CONDUCT.md — Contributor Covenant v2.1
+- .editorconfig — consistent style across editors
+- README badges (npm version, downloads, CI, Code of Conduct)
+- README security section with design guarantees
+- README verified results benchmark table
+
 ## [1.0.5] — 2026-04-11
 
 ### Fixed
