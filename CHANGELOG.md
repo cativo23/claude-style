@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.8] — 2026-04-11
+
+### Fixed
+- Combined auto-release and npm-publish into single workflow (GITHUB_TOKEN cannot trigger another workflow)
+
 ## [1.0.7] — 2026-04-11
 
 ### Added
