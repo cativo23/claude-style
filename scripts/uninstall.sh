@@ -37,12 +37,17 @@ fi
 if [ -f "$BACKUP_FILE" ]; then
     echo -e "${YELLOW}Restoring hooks from backup...${NC}"
     cp "$BACKUP_FILE" "$SETTINGS_FILE"
-    echo -e "${GREEN}✓ Hooks restored from backup${NC}"
     rm -f "$BACKUP_FILE"
+    echo -e "${GREEN}✓ Hooks restored from backup${NC}"
 elif [ -f "$SETTINGS_FILE" ] && command -v jq &> /dev/null; then
-    # Remove claude-style hooks if no backup
+    # Remove claude-style hooks by rebuilding the hooks structure
     echo -e "${YELLOW}Removing claude-style hooks from settings...${NC}"
-    UPDATED=$(jq 'del(.hooks["SessionStart"][] | select(.[].name | test("claude-style"))) | del(.hooks["PreToolUse"][] | select(.[].name | test("claude-style"))) | del(.hooks["SubagentStart"][] | select(.[].name | test("claude-style")))' "$SETTINGS_FILE" 2>/dev/null) || UPDATED=""
+    UPDATED=$(jq '
+        .hooks.SessionStart = [.hooks.SessionStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] |
+        .hooks.PreToolUse = [.hooks.PreToolUse[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] |
+        .hooks.SubagentStart = [.hooks.SubagentStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]]
+    ' "$SETTINGS_FILE" 2>&1) || UPDATED=""
+
     if [ -n "$UPDATED" ]; then
         echo "$UPDATED" > "$SETTINGS_FILE"
         echo -e "${GREEN}✓ Claude Style hooks removed from settings${NC}"

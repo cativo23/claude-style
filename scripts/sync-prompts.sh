@@ -37,8 +37,8 @@ if [ ! -d "$CLAUDE_PROMPTS_DIR" ]; then
 else
     echo -e "${YELLOW}Updating Claude prompts repo...${NC}"
     pushd "$HOME/.qwen/claude-prompts" > /dev/null
-    git pull 2>/dev/null || echo -e "${YELLOW}⚠ Could not pull (check git)${NC}"
-    popd > /dev/null
+    (git pull 2>/dev/null || echo -e "${YELLOW}⚠ Could not pull (check git)${NC}")
+    popd > /dev/null || true
 fi
 
 # Compare and report

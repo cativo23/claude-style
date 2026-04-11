@@ -37,6 +37,12 @@ case "$TOOL_NAME" in
     grep_search|Grep|glob|Glob|read_file|ReadFile)
         [ -f "$PROMPTS_DIR/search-best-practices.md" ] && CONTEXT=$(cat "$PROMPTS_DIR/search-best-practices.md")
         ;;
+    *)
+        # Log unknown tools for debugging (goes to Qwen log, not user output)
+        echo "tool-guard: no constraints for tool '$TOOL_NAME'" >&2
+        echo '{"type": "no-op"}'
+        exit 0
+        ;;
 esac
 
 if [ -z "$CONTEXT" ]; then

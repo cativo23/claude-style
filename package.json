@@ -2,7 +2,6 @@
   "name": "claude-style",
   "version": "1.0.3",
   "description": "Make Qwen Code behave more like Claude Code — a style pack, not a clone",
-  "main": "scripts/setup.sh",
   "bin": {
     "claude-style": "scripts/setup.sh"
   },

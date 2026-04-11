@@ -1,3 +1,7 @@
+# This file is superseded by the "files" field in package.json.
+# npm uses "files" when present, ignoring .npmignore.
+# Kept here for documentation purposes only.
+
 # Test artifacts
 user_database.py
 

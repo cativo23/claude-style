@@ -26,11 +26,10 @@ echo -e "${BLUE}║     Claude Style — Test Suite            ║${NC}"
 echo -e "${BLUE}╚══════════════════════════════════════════╝${NC}"
 echo ""
 
-# Test functions — use direct bash tests instead of eval
+# Test functions — direct bash tests, no eval
 check_file() {
     local name="$1"
     local path="$2"
-    
     if [ -f "$path" ]; then
         echo -e "${GREEN}✓ $name${NC}"
         PASS=$((PASS + 1))
@@ -43,7 +42,6 @@ check_file() {
 check_dir() {
     local name="$1"
     local path="$2"
-    
     if [ -d "$path" ]; then
         echo -e "${GREEN}✓ $name${NC}"
         PASS=$((PASS + 1))
@@ -56,7 +54,6 @@ check_dir() {
 check_executable() {
     local name="$1"
     local path="$2"
-    
     if [ -f "$path" ] && [ -x "$path" ]; then
         echo -e "${GREEN}✓ $name${NC}"
         PASS=$((PASS + 1))
@@ -104,8 +101,8 @@ fi
 echo ""
 echo -e "${YELLOW}Hooks:${NC}"
 check_executable "session-start.sh" "$PROJECT_DIR/hooks/session-start.sh"
-check_file "tool-guard.sh" "$PROJECT_DIR/hooks/tool-guard.sh"
-check_file "agent-context.sh" "$PROJECT_DIR/hooks/agent-context.sh"
+check_executable "tool-guard.sh" "$PROJECT_DIR/hooks/tool-guard.sh"
+check_executable "agent-context.sh" "$PROJECT_DIR/hooks/agent-context.sh"
 
 echo ""
 echo -e "${YELLOW}Project files:${NC}"
