@@ -1,8 +1,11 @@
 # Claude Style
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/claude-style.svg)](https://www.npmjs.com/package/claude-style)
+[![npm downloads](https://img.shields.io/npm/dm/claude-style.svg)](https://www.npmjs.com/package/claude-style)
+[![CI](https://github.com/cativo23/claude-style/actions/workflows/ci.yml/badge.svg)](https://github.com/cativo23/claude-style/actions/workflows/ci.yml)
 [![Qwen Code Compatible](https://img.shields.io/badge/Qwen%20Code-1.0+-blue.svg)](https://github.com/QwenLM/qwen-code)
-[![Install](https://img.shields.io/badge/Install-npx%20claude--style-green.svg)](https://www.npmjs.com/package/claude-style)
+[![Code of Conduct](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
 Make Qwen Code behave more like Claude Code. Not a clone — a **style pack** that gives Qwen Claude's communication patterns, task rules, and workflow conventions.
 
@@ -184,6 +187,18 @@ cd claude-style
 
 ---
 
+## Verified Results
+
+Benchmarked with 3-run A/B/C comparison:
+
+| Metric | Qwen Vanilla | Qwen + Claude Style | Improvement |
+|--------|-------------|-------------------|------------|
+| Code lines | 80 avg | 33 avg | **−58%** |
+| Explanation words | 75 avg | 35 avg | **−53%** |
+| Docstrings | 14 | 0 | Cleaner code |
+
+**[Full benchmark results →](docs/benchmark-results.md)**
+
 ## Updating
 
 ```bash
@@ -213,6 +228,16 @@ npm test
 This runs behavioral checks comparing vanilla Qwen vs Qwen with Claude Style loaded.
 
 ---
+
+## Security
+
+This package:
+- Has **zero runtime dependencies**
+- Runs with **user-level privileges** only
+- Creates a **backup** of your settings before any modification
+- Makes **no network calls** during installation or runtime
+
+See [SECURITY.md](SECURITY.md) for our full security policy and vulnerability reporting process.
 
 ## What's the Catch?
 

@@ -12,6 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `setup.sh` — preserve jq error diagnostic in `/tmp/claude-style-jq.err` (#7)
 - `uninstall.sh` — guard jq filter to avoid creating empty hook arrays (#8)
 
+### Added
+- GitHub Actions CI (lint, test, npm pack)
+- GitHub Releases workflow (auto-release from tags)
+- SECURITY.md — vulnerability reporting process
+- CODE_OF_CONDUCT.md — Contributor Covenant v2.1
+- .editorconfig — consistent style across editors
+- README badges (npm version, downloads, CI, Code of Conduct)
+- README security section and verified results table
+
 ## [1.0.4] — 2026-04-11
 
 ### Fixed
