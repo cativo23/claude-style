@@ -26,7 +26,6 @@ mkdir -p "$OUTPUT_DIR"
 cleanup_work_dir() {
     if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
         rm -rf "$WORK_DIR"
-        WORK_DIR=""
     fi
 }
 trap cleanup_work_dir EXIT
@@ -144,6 +143,16 @@ printf "  %-25s %6d %6d %6d %8d\n" "Qwen Vanilla" ${VANILLA_WORDS[1]:-0} ${VANIL
 printf "  %-25s %6d %6d %6d %8d\n" "Qwen + Claude Style" ${STYLE_WORDS[1]:-0} ${STYLE_WORDS[2]:-0} ${STYLE_WORDS[3]:-0} $STYLE_WORD_AVG
 printf "  %-25s %6d %6d %6d %8d\n" "Claude Code Native" ${NATIVE_WORDS[1]:-0} ${NATIVE_WORDS[2]:-0} ${NATIVE_WORDS[3]:-0} $NATIVE_WORD_AVG
 echo ""
+
+# Warning if any run produced zero lines
+if [ ${VANILLA_CODES[1]:-0} -eq 0 ] || [ ${VANILLA_CODES[2]:-0} -eq 0 ] || [ ${VANILLA_CODES[3]:-0} -eq 0 ]; then
+    echo -e "${YELLOW}⚠ One or more vanilla runs produced no code — averages may be misleading${NC}"
+    echo ""
+fi
+if [ ${STYLE_CODES[1]:-0} -eq 0 ] || [ ${STYLE_CODES[2]:-0} -eq 0 ] || [ ${STYLE_CODES[3]:-0} -eq 0 ]; then
+    echo -e "${YELLOW}⚠ One or more Claude Style runs produced no code — averages may be misleading${NC}"
+    echo ""
+fi
 
 # Docstring counts (from run 3 as representative)
 RUN3_DIR="$OUTPUT_DIR/run-3"

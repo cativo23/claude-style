@@ -38,7 +38,7 @@ if [ -z "$CONTEXT" ]; then
     exit 0
 fi
 
-# Truncate if too large (context limits) — stay under safe byte boundary
+# Truncate if too large (context limits) — stay under safe character boundary
 MAX_LENGTH=8000
 if [ ${#CONTEXT} -gt $MAX_LENGTH ]; then
     CONTEXT="${CONTEXT:0:$MAX_LENGTH}"
