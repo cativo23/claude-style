@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.4] — 2026-04-11
+
+### Fixed
+- `setup.sh` — use `nullglob` + array check before `cp` to prevent glob failures with `set -e`
+- `uninstall.sh` — fix jq filter to correctly rebuild hooks arrays without corrupting settings
+- `setup.sh` — validate `EXTENSION_DIR` path + use `find -P` to not follow symlinks
+- `setup.sh` — remove redundant jq error capture line (broken redirect order)
+- `tool-guard.sh` — add catch-all `*)` case logging for unknown tools
+- `compare*.sh` — use `awk` for code block extraction (handles multiple blocks)
+- `compare-3x.sh` — warn when any run produces 0 lines (misleading averages)
+- `test.sh` — use `check_executable` for all 3 hooks
+- `README.md` — update `install.sh` → `setup.sh` reference
+- `package.json` — remove useless `main` field
+- `.npmignore` — document that it's superseded by `"files"` field
+- `sync-prompts.sh` — add `|| true` to `popd` for error safety
+- `session-start.sh` — fix misleading `byte boundary` comment → `character boundary`
+
 ## [1.0.3] — 2026-04-10
 
 ### Fixed
