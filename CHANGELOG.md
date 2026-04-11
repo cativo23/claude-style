@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.5] — 2026-04-11
+
+### Fixed
+- `compare-3x.sh` — add `WORK_DIR=""` after `popd` to prevent temp directory leak (#5)
+- `compare.sh` — unanchor awk fence matching to match sed behavior (#6)
+- `setup.sh` — preserve jq error diagnostic in `/tmp/claude-style-jq.err` (#7)
+- `uninstall.sh` — guard jq filter to avoid creating empty hook arrays (#8)
+
 ## [1.0.4] — 2026-04-11
 
 ### Fixed
