@@ -1,0 +1,106 @@
+name: Auto Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Extract and validate version
+        id: version
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # Strip "release/" prefix — supports both "release/v1.0.0" and "release/1.0.0"
+          RAW="${BRANCH#release/}"
+          # Ensure version starts with "v"
+          if [[ "$RAW" != v* ]]; then
+            RAW="v${RAW}"
+          fi
+          # Validate semver format
+          if ! [[ "$RAW" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$ ]]; then
+            echo "::error::Invalid version format: $RAW (expected vX.Y.Z)"
+            exit 1
+          fi
+          echo "tag=$RAW" >> "$GITHUB_OUTPUT"
+          # Strip "v" prefix for CHANGELOG.md lookup
+          echo "number=${RAW#v}" >> "$GITHUB_OUTPUT"
+          # v0.x.y is prerelease, v1.0.0+ is stable
+          MAJOR="${RAW#v}"
+          MAJOR="${MAJOR%%.*}"
+          if [[ "$MAJOR" -eq 0 ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check tag does not already exist
+        id: check_tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" &>/dev/null; then
+            echo "::warning::Release $TAG already exists — skipping."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Parse release notes from CHANGELOG.md
+        if: steps.check_tag.outputs.exists != 'true'
+        id: notes
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          # Extract section between ## [VERSION] and next ## [
+          NOTES=$(awk -v ver="$VERSION" '
+            BEGIN { found=0 }
+            /^## \[/ {
+              if (found) exit
+              if ($0 ~ "^## \\[" ver "\\]") { found=1; next }
+            }
+            found { print }
+          ' CHANGELOG.md)
+
+          # Trim leading/trailing blank lines
+          NOTES=$(printf '%s\n' "$NOTES" | sed -e '/[^[:space:]]/,$!d' -e :a -e '/^\s*$/{ $d; N; ba; }')
+
+          if [ -z "$NOTES" ]; then
+            NOTES="Release ${{ steps.version.outputs.tag }}"
+            echo "::warning::No CHANGELOG.md section found for [$VERSION] — using fallback message."
+          fi
+
+          printf '%s\n' "$NOTES" > /tmp/release-notes.md
+
+      - name: Create GitHub Release
+        if: steps.check_tag.outputs.exists != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PRERELEASE_FLAG=""
+          [[ "$PRERELEASE" == "true" ]] && PRERELEASE_FLAG="--prerelease"
+
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes-file /tmp/release-notes.md \
+            --target "$MERGE_SHA" \
+            $PRERELEASE_FLAG

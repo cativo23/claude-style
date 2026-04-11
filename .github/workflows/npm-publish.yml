@@ -1,0 +1,41 @@
+name: npm publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          # OIDC: no necesita NODE_AUTH_TOKEN — npm confía en GitHub directamente
+
+      - name: Verify version matches release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${TAG#v}"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "Version mismatch: package.json=$PKG_VERSION release=$TAG_VERSION"
+            exit 1
+          fi
+          echo "✓ Version match: $PKG_VERSION"
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        # --provenance genera attestation del build (verificable en npmjs.com)
+        # OIDC auth: npm confía en GitHub Actions directamente, no se necesita token
