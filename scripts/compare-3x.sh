@@ -83,6 +83,7 @@ for run in 1 2 3; do
         STYLE_CODE=0
     fi
     popd > /dev/null
+    WORK_DIR=""
     STYLE_CODES[$run]=$STYLE_CODE
     STYLE_WORDS[$run]=$(wc -w < "$RUN_DIR/claude-style.txt")
     echo -e "${GREEN}  ✓ Code: $STYLE_CODE lines | Text: ${STYLE_WORDS[$run]} words${NC}"
@@ -101,6 +102,7 @@ for run in 1 2 3; do
             NATIVE_CODE=0
         fi
         popd > /dev/null
+        WORK_DIR=""
         NATIVE_CODES[$run]=$NATIVE_CODE
         NATIVE_WORDS[$run]=$(wc -w < "$RUN_DIR/claude-native.txt")
         echo -e "${GREEN}  ✓ Code: $NATIVE_CODE lines | Text: ${NATIVE_WORDS[$run]} words${NC}"

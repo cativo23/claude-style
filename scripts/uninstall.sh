@@ -43,9 +43,9 @@ elif [ -f "$SETTINGS_FILE" ] && command -v jq &> /dev/null; then
     # Remove claude-style hooks by rebuilding the hooks structure
     echo -e "${YELLOW}Removing claude-style hooks from settings...${NC}"
     UPDATED=$(jq '
-        .hooks.SessionStart = [.hooks.SessionStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] |
-        .hooks.PreToolUse = [.hooks.PreToolUse[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] |
-        .hooks.SubagentStart = [.hooks.SubagentStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]]
+        if .hooks.SessionStart then .hooks.SessionStart = [.hooks.SessionStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] else . end |
+        if .hooks.PreToolUse then .hooks.PreToolUse = [.hooks.PreToolUse[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] else . end |
+        if .hooks.SubagentStart then .hooks.SubagentStart = [.hooks.SubagentStart[]? | .hooks = [.hooks[]? | select(.name | test("claude-style") | not)]] else . end
     ' "$SETTINGS_FILE" 2>&1) || UPDATED=""
 
     if [ -n "$UPDATED" ]; then

@@ -166,7 +166,7 @@ if command -v jq &> /dev/null; then
         cp "$SETTINGS_FILE" "${SETTINGS_FILE}.claude-style.bak"
     fi
 
-    MERGED=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>&1) || MERGED=""
+    MERGED=$(jq --argjson hooks "$HOOKS_CONFIG" '.hooks = (.hooks * $hooks)' "$SETTINGS_FILE" 2>/tmp/claude-style-jq.err) || MERGED=""
 
     if [ -n "$MERGED" ]; then
         echo "$MERGED" > "$SETTINGS_FILE"
@@ -175,7 +175,15 @@ if command -v jq &> /dev/null; then
             echo -e "${YELLOW}  Backup saved at ${SETTINGS_FILE}.claude-style.bak${NC}"
         fi
     else
-        echo -e "${RED}✗ Failed to merge hooks — jq error${NC}"
+        JQ_ERR=""
+        if [ -f /tmp/claude-style-jq.err ]; then
+            JQ_ERR=$(cat /tmp/claude-style-jq.err)
+            rm -f /tmp/claude-style-jq.err
+        fi
+        echo -e "${RED}✗ Failed to merge hooks${NC}"
+        if [ -n "$JQ_ERR" ]; then
+            echo -e "${RED}  $JQ_ERR${NC}"
+        fi
         if [ -f "${SETTINGS_FILE}.claude-style.bak" ]; then
             cp "${SETTINGS_FILE}.claude-style.bak" "$SETTINGS_FILE"
             echo -e "${YELLOW}  Settings restored from backup${NC}"
