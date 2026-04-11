@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, release/*]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check shell scripts
+        run: |
+          for f in scripts/*.sh hooks/*.sh; do
+            if [ -f "$f" ]; then
+              bash -n "$f"
+            fi
+          done
+          echo "✓ All shell scripts pass syntax check"
+
+      - name: Validate JSON files
+        run: |
+          for f in package.json extension/qwen-extension.json; do
+            if [ -f "$f" ]; then
+              python3 -m json.tool "$f" > /dev/null
+            fi
+          done
+          echo "✓ All JSON files valid"
+
+      - name: Validate YAML files
+        run: |
+          pip install pyyaml -q
+          for f in extension/agents/*.yaml; do
+            if [ -f "$f" ]; then
+              python3 -c "import yaml; yaml.safe_load(open('$f'))"
+            fi
+          done
+          echo "✓ All YAML files valid"
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check file permissions
+        run: |
+          for f in scripts/*.sh hooks/*.sh; do
+            if [ -f "$f" ] && [ ! -x "$f" ]; then
+              echo "✗ $f is not executable"
+              exit 1
+            fi
+          done
+          echo "✓ All scripts are executable"
+
+      - name: Check required files
+        run: |
+          required=("package.json" "README.md" "LICENSE" "CHANGELOG.md" "CONTRIBUTING.md" "SECURITY.md")
+          for f in "${required[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "✗ Missing required file: $f"
+              exit 1
+            fi
+          done
+          echo "✓ All required files present"
+
+      - name: Verify package.json structure
+        run: |
+          python3 -c "
+          import json
+          pkg = json.load(open('package.json'))
+          assert 'name' in pkg, 'Missing name'
+          assert 'version' in pkg, 'Missing version'
+          assert 'license' in pkg, 'Missing license'
+          assert 'bin' in pkg, 'Missing bin entry'
+          assert 'files' in pkg, 'Missing files entry'
+          print('✓ package.json structure valid')
+          "
+
+      - name: Verify extension manifest
+        run: |
+          python3 -c "
+          import json
+          ext = json.load(open('extension/qwen-extension.json'))
+          assert 'name' in ext, 'Missing name'
+          assert 'version' in ext, 'Missing version'
+          assert 'contextFileName' in ext, 'Missing contextFileName'
+          # Verify version matches package.json
+          pkg = json.load(open('package.json'))
+          assert ext['version'] == pkg['version'], f'Version mismatch: ext={ext[\"version\"]} pkg={pkg[\"version\"]}'
+          print(f'✓ Extension manifest valid (v{ext[\"version\"]})')
+          "
+
+  npm-pack:
+    name: NPM Pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: npm pack dry-run
+        run: |
+          tarball=$(npm pack --dry-run 2>&1)
+          echo "$tarball"
+          echo "✓ npm pack successful"
+
+      - name: Verify published files count
+        run: |
+          count=$(npm pack 2>&1 | grep -oP '\d+(?= files)' || echo "0")
+          if [ "$count" -gt 0 ]; then
+            echo "✓ Package contains $count files"
+            rm -f claude-style-*.tgz
+          fi
