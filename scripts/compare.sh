@@ -118,8 +118,8 @@ echo "  Claude Style:  $STYLE_LINES lines, $STYLE_WORDS words"
 echo ""
 
 # Code extraction using awk (extracts ALL code blocks)
-VANILLA_CODE=$(awk '/^```/{p=!p; next} p{print}' "$OUTPUT_DIR/vanilla.txt" || true)
-STYLE_CODE=$(awk '/^```/{p=!p; next} p{print}' "$OUTPUT_DIR/claude-style.txt" || true)
+VANILLA_CODE=$(awk '/```/{p=!p; next} p{print}' "$OUTPUT_DIR/vanilla.txt" || true)
+STYLE_CODE=$(awk '/```/{p=!p; next} p{print}' "$OUTPUT_DIR/claude-style.txt" || true)
 
 VANILLA_CODE_LINES=$(printf '%s\n' "$VANILLA_CODE" | grep -c . 2>/dev/null || echo "0")
 STYLE_CODE_LINES=$(printf '%s\n' "$STYLE_CODE" | grep -c . 2>/dev/null || echo "0")
